@@ -210,9 +210,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     final note = _notes[index];
                     final total = note.items.length;
                     final done = note.items.where((i) => i.isDone).length;
-                    final subtitle = total == 0
-                        ? 'Sem itens ainda'
-                        : '$done de $total concluídos';
+                    String subtitle;
+                    if (total == 0) {
+                      subtitle = 'Sem itens ainda';
+                    } else {
+                      subtitle = '$done de $total concluídos';
+                    }
+
+                    if (note.attachments.isNotEmpty) {
+                      final attCount = note.attachments.length;
+                      subtitle += ' • $attCount anexo${attCount > 1 ? 's' : ''}';
+                    }
 
                     return Dismissible(
                       key: ValueKey(note.id),

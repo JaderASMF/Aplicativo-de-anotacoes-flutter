@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/note.dart';
@@ -18,6 +20,7 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
   final _contentController = TextEditingController();
   final _uuid = const Uuid();
   late List<ChecklistItem> _items;
+  late List<NoteAttachment> _attachments;
 
   @override
   void initState() {
@@ -26,8 +29,10 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
       _titleController.text = widget.note!.title;
       _contentController.text = widget.note!.content;
       _items = List<ChecklistItem>.from(widget.note!.items);
+      _attachments = List<NoteAttachment>.from(widget.note!.attachments);
     } else {
       _items = [];
+      _attachments = [];
     }
   }
 
@@ -91,6 +96,55 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
     }
   }
 
+  Future<void> _pickAttachment(AttachmentType type) async {
+    FileType fileType;
+    List<String>? extensions;
+
+    switch (type) {
+      case AttachmentType.image:
+        fileType = FileType.image;
+        break;
+      case AttachmentType.video:
+        fileType = FileType.video;
+        break;
+      case AttachmentType.audio:
+        fileType = FileType.audio;
+        break;
+    }
+
+    final result = await FilePicker.platform.pickFiles(
+      type: fileType,
+      allowMultiple: false,
+      allowedExtensions: extensions,
+    );
+
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.first;
+    final path = file.path;
+    if (path == null) return;
+
+    setState(() {
+      _attachments.add(
+        NoteAttachment(
+          id: _uuid.v4(),
+          path: path,
+          type: type,
+        ),
+      );
+    });
+  }
+
+  Future<void> _openAttachment(NoteAttachment attachment) async {
+    await OpenFilex.open(attachment.path);
+  }
+
+  void _removeAttachment(NoteAttachment attachment) {
+    setState(() {
+      _attachments.removeWhere((a) => a.id == attachment.id);
+    });
+  }
+
   void _saveNote() {
     final title = _titleController.text.trim();
     final content = _contentController.text;
@@ -106,6 +160,7 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
               title: title.isEmpty ? 'Sem título' : title,
               content: content,
               items: const [],
+              attachments: const [],
               createdAt: now,
               updatedAt: now,
             ))
@@ -113,6 +168,7 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
       title: title.isEmpty ? 'Sem título' : title,
       content: content,
       items: _items,
+      attachments: _attachments,
       updatedAt: now,
     );
 
@@ -163,6 +219,90 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            if (_attachments.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.attach_file,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Anexos (${_attachments.length})',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 80,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _attachments.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final attachment = _attachments[index];
+                        IconData icon;
+                        switch (attachment.type) {
+                          case AttachmentType.image:
+                            icon = Icons.image;
+                            break;
+                          case AttachmentType.video:
+                            icon = Icons.videocam;
+                            break;
+                          case AttachmentType.audio:
+                            icon = Icons.audiotrack;
+                            break;
+                        }
+
+                        final fileName = attachment.path
+                            .split(RegExp(r'[\\/]'))
+                            .last;
+
+                        return InkWell(
+                          onTap: () => _openAttachment(attachment),
+                          onLongPress: () => _removeAttachment(attachment),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 120,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: theme.dividerColor,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  icon,
+                                  size: 28,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  fileName,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             Expanded(
               child: ReorderableListView.builder(
                 itemCount: _items.length,
@@ -257,6 +397,30 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
                 _promptForCounterTarget();
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.image),
+              title: const Text('Anexar imagem'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pickAttachment(AttachmentType.image);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam),
+              title: const Text('Anexar vídeo'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pickAttachment(AttachmentType.video);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.audiotrack),
+              title: const Text('Anexar áudio'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _pickAttachment(AttachmentType.audio);
+              },
+            ),
           ],
         ),
       ),
@@ -290,13 +454,29 @@ class _EditNoteScreenState extends State<EditNoteScreen> {
     final content = _contentController.text;
 
     if (widget.note == null) {
-      return title.isNotEmpty || content.isNotEmpty || _items.isNotEmpty;
+      return title.isNotEmpty ||
+          content.isNotEmpty ||
+          _items.isNotEmpty ||
+          _attachments.isNotEmpty;
     }
 
     if (title != widget.note!.title) return true;
     if (content != widget.note!.content) return true;
     if (!_itemsEqual(_items, widget.note!.items)) return true;
+    if (!_attachmentsEqual(_attachments, widget.note!.attachments)) return true;
     return false;
+  }
+
+  bool _attachmentsEqual(List<NoteAttachment> a, List<NoteAttachment> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id) return false;
+      if (x.path != y.path) return false;
+      if (x.type != y.type) return false;
+    }
+    return true;
   }
 
   Future<bool> _onWillPop() async {

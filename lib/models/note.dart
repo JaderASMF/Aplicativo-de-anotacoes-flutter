@@ -62,11 +62,69 @@ class ChecklistItem {
 
 enum ChecklistItemType { text, counter }
 
+enum AttachmentType { image, video, audio }
+
+class NoteAttachment {
+  final String id;
+  final String path;
+  final AttachmentType type;
+
+  NoteAttachment({
+    required this.id,
+    required this.path,
+    required this.type,
+  });
+
+  NoteAttachment copyWith({
+    String? id,
+    String? path,
+    AttachmentType? type,
+  }) {
+    return NoteAttachment(
+      id: id ?? this.id,
+      path: path ?? this.path,
+      type: type ?? this.type,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'path': path,
+      'type': type.name,
+    };
+  }
+
+  factory NoteAttachment.fromMap(Map<String, dynamic> map) {
+    final rawType = map['type'] as String?;
+    AttachmentType type;
+    switch (rawType) {
+      case 'video':
+        type = AttachmentType.video;
+        break;
+      case 'audio':
+        type = AttachmentType.audio;
+        break;
+      case 'image':
+      default:
+        type = AttachmentType.image;
+        break;
+    }
+
+    return NoteAttachment(
+      id: map['id'] as String,
+      path: map['path'] as String,
+      type: type,
+    );
+  }
+}
+
 class Note {
   final String id;
   final String title;
   final String content;
   final List<ChecklistItem> items;
+  final List<NoteAttachment> attachments;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -75,15 +133,17 @@ class Note {
     required this.title,
     required this.content,
     required this.items,
+    List<NoteAttachment>? attachments,
     required this.createdAt,
     required this.updatedAt,
-  });
+  }) : attachments = attachments ?? const [];
 
   Note copyWith({
     String? id,
     String? title,
     String? content,
     List<ChecklistItem>? items,
+    List<NoteAttachment>? attachments,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -92,6 +152,7 @@ class Note {
       title: title ?? this.title,
       content: content ?? this.content,
       items: items ?? this.items,
+      attachments: attachments ?? this.attachments,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -103,6 +164,7 @@ class Note {
       'title': title,
       'content': content,
       'items': items.map((i) => i.toMap()).toList(),
+      'attachments': attachments.map((a) => a.toMap()).toList(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -115,6 +177,9 @@ class Note {
       content: map['content'] as String? ?? '',
       items: (map['items'] as List<dynamic>)
           .map((e) => ChecklistItem.fromMap(e as Map<String, dynamic>))
+          .toList(),
+      attachments: (map['attachments'] as List<dynamic>? ?? [])
+          .map((e) => NoteAttachment.fromMap(e as Map<String, dynamic>))
           .toList(),
       createdAt: DateTime.parse(map['createdAt'] as String),
       updatedAt: DateTime.parse(map['updatedAt'] as String),
