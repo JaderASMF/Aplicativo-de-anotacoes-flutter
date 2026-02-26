@@ -7,6 +7,7 @@ class ChecklistItem {
   final ChecklistItemType type;
   final int count;
   final int target;
+  final double value;
 
   ChecklistItem({
     required this.id,
@@ -15,6 +16,7 @@ class ChecklistItem {
     this.type = ChecklistItemType.text,
     this.count = 0,
     this.target = 1,
+    this.value = 0.0,
   });
 
   ChecklistItem copyWith({
@@ -24,6 +26,7 @@ class ChecklistItem {
     ChecklistItemType? type,
     int? count,
     int? target,
+    double? value,
   }) {
     return ChecklistItem(
       id: id ?? this.id,
@@ -32,6 +35,7 @@ class ChecklistItem {
       type: type ?? this.type,
       count: count ?? this.count,
       target: target ?? this.target,
+      value: value ?? this.value,
     );
   }
 
@@ -43,6 +47,7 @@ class ChecklistItem {
       'type': type.name,
       'count': count,
       'target': target,
+      'value': value,
     };
   }
 
@@ -56,6 +61,7 @@ class ChecklistItem {
           : ChecklistItemType.text,
       count: (map['count'] as int?) ?? 0,
       target: (map['target'] as int?) ?? 1,
+      value: (map['value'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

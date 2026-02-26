@@ -116,7 +116,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _duplicateSelected() async {
     final now = DateTime.now();
     setState(() {
-      final toDuplicate = _notes.where((n) => _selected.contains(n.id)).toList();
+      final toDuplicate =
+          _notes.where((n) => _selected.contains(n.id)).toList();
       for (final n in toDuplicate.reversed) {
         final copy = n.copyWith(
           id: _uuid.v4(),
@@ -130,6 +131,31 @@ class _HomeScreenState extends State<HomeScreen> {
     await _saveNotes();
   }
 
+  Future<void> _resetNoteState(Note note) async {
+    final now = DateTime.now();
+    setState(() {
+      final index = _notes.indexWhere((n) => n.id == note.id);
+      if (index == -1) return;
+
+      final updatedItems = _notes[index]
+          .items
+          .map(
+            (item) => item.copyWith(
+              isDone: false,
+              count: item.type == ChecklistItemType.counter ? 0 : item.count,
+            ),
+          )
+          .toList();
+
+      _notes[index] = _notes[index].copyWith(
+        items: updatedItems,
+        updatedAt: now,
+      );
+    });
+
+    await _saveNotes();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -137,7 +163,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: _selected.isNotEmpty
-            ? Text('${_selected.length} selecionada${_selected.length > 1 ? 's' : ''}')
+            ? Text(
+                '${_selected.length} selecionada${_selected.length > 1 ? 's' : ''}')
             : const Text('Minhas anotações'),
         centerTitle: false,
         leading: _selected.isNotEmpty
@@ -158,7 +185,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'delete', child: Text('Excluir')),
                   PopupMenuItem(value: 'duplicate', child: Text('Duplicar')),
-                  PopupMenuItem(value: 'select_all', child: Text('Selecionar tudo')),
+                  PopupMenuItem(
+                      value: 'select_all', child: Text('Selecionar tudo')),
                 ],
               )
             : null,
@@ -183,7 +211,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icon(
                           Icons.checklist_rounded,
                           size: 64,
-                          color: theme.colorScheme.primary.withAlpha((0.3 * 255).round()),
+                          color: theme.colorScheme.primary
+                              .withAlpha((0.3 * 255).round()),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -219,8 +248,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     if (note.attachments.isNotEmpty) {
                       final attCount = note.attachments.length;
-                      subtitle += ' • $attCount anexo${attCount > 1 ? 's' : ''}';
+                      subtitle +=
+                          ' • $attCount anexo${attCount > 1 ? 's' : ''}';
                     }
+
+                    // Soma dos gastos baseados em contadores (count * value)
+                    final spendTotal = note.items
+                      .where((i) => i.type == ChecklistItemType.counter)
+                      .fold<double>(0.0,
+                        (sum, i) => sum + (i.count * i.value));
 
                     return Dismissible(
                       key: ValueKey(note.id),
@@ -240,7 +276,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       onDismissed: (_) => _deleteNote(note),
                       child: Material(
                         color: _selected.contains(note.id)
-                            ? theme.colorScheme.primary.withAlpha((0.08 * 255).round())
+                            ? theme.colorScheme.primary
+                                .withAlpha((0.08 * 255).round())
                             : theme.colorScheme.surface,
                         borderRadius: BorderRadius.circular(16),
                         elevation: 1,
@@ -271,31 +308,53 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         note.title,
                                         style: theme.textTheme.titleMedium
-                                            ?.copyWith(fontWeight: FontWeight.w600),
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.w600),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
                                         subtitle,
-                                        style: theme.textTheme.bodySmall?.copyWith(
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
                                           color: theme.hintColor,
                                         ),
                                       ),
+                                      if (spendTotal > 0)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            'Gasto: ${spendTotal.toStringAsFixed(2)}',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
                                       const SizedBox(height: 4),
                                       Text(
                                         'Atualizado em '
                                         '${note.updatedAt.day.toString().padLeft(2, '0')}/'
                                         '${note.updatedAt.month.toString().padLeft(2, '0')}',
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: theme.hintColor.withAlpha((0.9 * 255).round()),
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: theme.hintColor
+                                              .withAlpha((0.9 * 255).round()),
                                         ),
                                       ),
                                     ],
                                   ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Reiniciar marcadores e contadores',
+                                  icon: const Icon(Icons.restart_alt_rounded),
+                                  onPressed: () => _resetNoteState(note),
                                 ),
                               ],
                             ),
